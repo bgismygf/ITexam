@@ -52,6 +52,50 @@ BEGIN
 END;
 ```
 
+### 實際範例：答案修改紀錄（稽核紀錄）
+
+在題庫複本上，對練習表 `my_questions`（questions 的複本）建一個 Trigger：答案被修改時，自動記下修改前後的值。
+
+```sql
+CREATE TABLE my_answer_audit (
+    audit_id    INTEGER PRIMARY KEY,
+    question_id INTEGER,
+    old_answer  TEXT,
+    new_answer  TEXT,
+    changed_at  TEXT
+);
+
+CREATE TRIGGER trg_answer_audit
+AFTER UPDATE OF answer ON my_questions      -- 事件：answer 欄位被 UPDATE
+FOR EACH ROW
+WHEN OLD.answer IS NOT NEW.answer           -- 條件：答案真的有變
+BEGIN
+    INSERT INTO my_answer_audit (question_id, old_answer, new_answer, changed_at)
+    VALUES (OLD.question_id, OLD.answer, NEW.answer, datetime('now', 'localtime'));
+END;
+```
+
+接著依序執行三句 UPDATE：
+
+| # | 執行 | 影響幾列 | Trigger 寫了幾筆紀錄 |
+|---|---|---|---|
+| 1 | `UPDATE my_questions SET answer = 'C' WHERE question_id = 29;` | 1 | 1 筆（NULL → C） |
+| 2 | `UPDATE my_questions SET answer = 'A' WHERE question_id = 28;` | 1 | **0 筆**：第 28 題原本就是 A，WHEN 條件不成立 |
+| 3 | `UPDATE my_questions SET answer = 'B' WHERE exam_id = 1;` | 6 | **3 筆**：第 1、3、4 題原本就是 B，只有第 2、5、6 題真的變了 |
+
+`SELECT audit_id, question_id, old_answer, new_answer FROM my_answer_audit;` 的結果（changed_at 是執行當下的時間，省略）：
+
+| audit_id | question_id | old_answer | new_answer |
+|---|---|---|---|
+| 1 | 29 | NULL | C |
+| 2 | 2 | C | B |
+| 3 | 5 | C | B |
+| 4 | 6 | C | B |
+
+- 執行 UPDATE 的人什麼都沒多做，紀錄是 Trigger **自動**寫進去的
+- `FOR EACH ROW`：第 3 句影響 6 列，Trigger 被觸發 6 次，WHEN 再篩掉其中 3 次
+- ⚠️ 條件用 `IS NOT` 而不是 `<>`：第 29 題原本是 NULL，`NULL <> 'C'` 是 UNKNOWN（1-6 課），用 `<>` 的話第 1 筆紀錄就**不會被寫入**。`IS NOT` 會把 NULL 當成一般的值來比較
+
 ## 🎯 列層級 vs 敘述層級
 
 | | 列層級（Row-level） | 敘述層級（Statement-level） |

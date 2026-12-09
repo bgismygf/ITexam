@@ -15,6 +15,32 @@ JOIN exams e ON q.exam_id = e.exam_id;
 SELECT * FROM v_question_detail WHERE year = 113;
 ```
 
+`SELECT * FROM v_question_detail WHERE year = 113;` 的結果（11 列，content 只列前幾個字）：
+
+| question_id | year | subject | question_no | content | answer |
+|---|---|---|---|---|---|
+| 20 | 113 | 計算機原理 | 1 | 下列何者可加快查詢速度…… | A |
+| 21 | 113 | 計算機原理 | 2 | 作業系統的虛擬記憶體…… | A |
+| … | | | | | |
+| 25 | 113 | 計算機原理 | 6 | LEFT JOIN 的結果會…… | A |
+| 26 | 113 | 網路概論 | 1 | HTTPS 預設使用的連接埠…… | C |
+| … | | | | | |
+| 29 | 113 | 網路概論 | 4 | 子網路遮罩 255.255.…… | NULL |
+| 30 | 113 | 網路概論 | 5 | 對稱式加密的特性是？ | A |
+
+和 3-2 課自己寫 JOIN 再加 `WHERE e.year = 113` 的結果一樣，但使用的人不用知道背後要 JOIN 哪些表。
+
+### View 不存資料：基底表一改，View 馬上跟著變
+
+用練習表 `my_e`（exams 的複本）建一個 `v_my AS SELECT * FROM my_e WHERE year = 113`：
+
+| 步驟 | 執行 | `SELECT * FROM v_my` 的結果 |
+|---|---|---|
+| 1 | 建好 View | exam 4、5（2 列） |
+| 2 | 改**基底表**：`UPDATE my_e SET year = 113 WHERE exam_id = 1;` | exam **1**、4、5（3 列） |
+
+View 本身沒有被修改，但查詢結果多了一列：每次查 View，都是當下重新執行背後的 SELECT。
+
 和 4-5 課的 CTE 比較：CTE 只在一句 SQL 中有效，**View 會永久保存在資料庫中**，大家都能用。
 
 ## 語法
@@ -54,6 +80,7 @@ DROP VIEW 名稱;
 例如 View 是 `SELECT exam_id, COUNT(*)`，把 COUNT 改成 10 是什麼意思？無法對應。
 
 > ⚠️ SQLite 的 View **都是唯讀的**，要更新需要用 `INSTEAD OF` Trigger（9-3 課）。
+> 實際執行 `UPDATE v_question_detail SET answer = 'B' WHERE question_id = 29;`，錯誤訊息是 `cannot modify v_question_detail because it is a view`。
 
 ### WITH CHECK OPTION
 
@@ -63,6 +90,8 @@ WITH CHECK OPTION;
 ```
 透過這個 View 新增或修改的資料，**必須符合 View 的 WHERE 條件**，否則拒絕。
 （避免透過 v_113 新增一筆 110 年的資料，新增完卻在 View 裡看不到）
+
+> ⚠️ SQLite **不支援** `WITH CHECK OPTION`，執行會出現 `near "WITH": syntax error`（SQLite 的 View 本來就不能更新，所以用不到）。SQL Server、MySQL、PostgreSQL、Oracle 都支援。在這些資料庫中，對 v_113 執行把年度改成 110 的 UPDATE 會被拒絕；沒加 WITH CHECK OPTION 時則會成功，改完那一列就從 v_113 消失。
 
 ## 💼 實體化檢視表（Materialized View）
 

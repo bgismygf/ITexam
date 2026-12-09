@@ -187,6 +187,24 @@ SELECT * FROM information_schema.columns;       -- MySQL、SQL Server、PostgreS
 SELECT * FROM user_tables;                      -- Oracle
 ```
 
+在題庫 `exam.db` 執行 `SELECT type, name, tbl_name FROM sqlite_master;` 的結果（`sqlite_master` 還有 `sql` 欄位，存放每個物件的 CREATE 語法，這裡省略）：
+
+| type | name | tbl_name |
+|---|---|---|
+| table | exams | exams |
+| table | questions | questions |
+| index | sqlite_autoindex_questions_1 | questions |
+| table | options | options |
+| index | sqlite_autoindex_options_1 | options |
+| table | topics | topics |
+| index | sqlite_autoindex_topics_1 | topics |
+| table | question_topics | question_topics |
+| index | sqlite_autoindex_question_topics_1 | question_topics |
+| table | practice_log | practice_log |
+
+- 6 張表，就是 3-1 課圖上的 6 張表
+- 另外 4 個 `sqlite_autoindex_...` 是 SQLite **自動建立**的索引：建表時有 UNIQUE 或非 INTEGER 的 PRIMARY KEY，DBMS 會自動建索引來檢查重複（第 8 單元）。這些都是 DBMS 自動維護的，也就是「主動式」資料字典
+
 💼 工作上接手陌生的資料庫時，先查資料字典就能知道有哪些表和欄位。
 
 ## 🎯 考試重點

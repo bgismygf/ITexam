@@ -94,12 +94,27 @@ sql = "SELECT * FROM users WHERE username = '" + username + \
       "' AND password = '" + password + "'"
 ```
 
+> 以下每個攻擊的結果，都是在**本機記憶體中的 SQLite 示範資料庫**上實際執行的（不是題庫、也不是任何真實網站）。示範用的 users 表：
+>
+> | user_id | username | password |
+> |---|---|---|
+> | 1 | admin | Adm!n2026 |
+> | 2 | ming | 1234 |
+> | 3 | hua | abcd |
+>
+> （真實系統的密碼要存雜湊值，不能存明碼，這裡只是為了讓結果容易看懂。）
+
 ### 正常輸入
 
 帳號 `ming`、密碼 `1234`：
 ```sql
 SELECT * FROM users WHERE username = 'ming' AND password = '1234'
 ```
+
+| 輸入 | 查到 | 登入結果 |
+|---|---|---|
+| ming／1234 | 1 列：ming | ✅ 以 ming 登入 |
+| ming／xxxx（密碼錯） | 0 列 | ❌ 登入失敗 |
 
 ### 攻擊 1：繞過登入
 
@@ -113,6 +128,18 @@ SELECT * FROM users WHERE username = '' OR '1'='1' --' AND password = 'xxx'
 
 結果：**不用密碼就登入了**（通常會以第一個使用者，也就是管理員的身分登入）。
 
+實際查到的資料：
+
+| user_id | username | password |
+|---|---|---|
+| 1 | admin | Adm!n2026 |
+| 2 | ming | 1234 |
+| 3 | hua | abcd |
+
+3 個使用者**全部**被查出來。登入程式通常只檢查「有沒有查到資料」、再取第一列當作登入的人，所以攻擊者就以 admin 的身分登入了。
+
+小測驗第 2 題的 `admin' --` 也實際試過：拼出 `WHERE username = 'admin' --' AND password = 'xxx'`，只查到 admin 這 1 列，密碼檢查整段變成註解。
+
 ### 攻擊 2：竊取其他資料
 
 搜尋框輸入 `' UNION SELECT username, password FROM users --`：
@@ -122,6 +149,20 @@ UNION SELECT username, password FROM users --%'
 ```
 所有帳號密碼都顯示在搜尋結果裡。（這就是 3-6 課的 UNION）
 
+示範資料的 articles 表只有兩篇文章（「SQL 入門」、「索引」）。正常搜尋 `SQL` 只會查到 1 篇；輸入上面的攻擊字串後，實際的搜尋結果：
+
+| title | content |
+|---|---|
+| SQL 入門 | SELECT 基本語法 |
+| admin | Adm!n2026 |
+| hua | abcd |
+| ming | 1234 |
+| 索引 | B+ Tree |
+
+- `LIKE '%'` 讓所有文章都符合，再用 UNION 接上 users 表的帳號、密碼
+- users 的兩欄被塞進 title、content 兩欄顯示：UNION 只要求**欄位數相同、型態相容**（3-6 課），不管欄位的意思
+- 結果經過 UNION 去重複，順序被打亂了，但所有帳號密碼都在裡面
+
 ### 攻擊 3：破壞資料
 
 輸入 `'; DROP TABLE users; --`：
@@ -129,6 +170,15 @@ UNION SELECT username, password FROM users --%'
 SELECT * FROM users WHERE username = ''; DROP TABLE users; --'
 ```
 如果資料庫允許一次執行多句 SQL，整張表就被刪除了。
+
+能不能一次執行多句，要看程式呼叫的是哪個函式。在 Node 內建的 SQLite 實際測試：
+
+| 程式用的函式 | 結果 |
+|---|---|
+| `exec()`（設計上就是一次執行多句） | `SELECT` 和 `DROP TABLE users` 都執行了，**users 表真的被刪除** |
+| `prepare()`（一次只準備一句） | 只執行第一句 SELECT，users 表還在 |
+
+不能靠「剛好用到只執行一句的函式」來防禦：攻擊 1、2 都只用一句 SQL 就成功了。
 
 ## 🎯 防範方法
 
@@ -158,6 +208,15 @@ ps.setString(2, password);
 
 **原理**：資料庫先解析 SQL 的**結構**，參數只會被當成「**值**」，
 不管裡面有什麼引號、分號、關鍵字，都**不會被當成 SQL 語法執行**。
+
+用同一個示範資料庫，改成參數化查詢 `SELECT * FROM users WHERE username = ? AND password = ?` 實際測試：
+
+| 帳號輸入 | 密碼輸入 | 查到 | 登入結果 |
+|---|---|---|---|
+| ming | 1234 | 1 列：ming | ✅ 正常登入 |
+| `' OR '1'='1' --` | xxx | **0 列** | ❌ 登入失敗 |
+
+攻擊字串整段被當成一個「帳號名稱」，資料庫去找名字就叫 `' OR '1'='1' --` 的使用者，當然找不到。
 
 第 10-1 課會用 Python 實際操作。
 

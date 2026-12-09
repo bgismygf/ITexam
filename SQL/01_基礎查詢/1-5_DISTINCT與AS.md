@@ -4,11 +4,20 @@
 
 ```sql
 SELECT subject FROM exams;
--- 計算機原理、計算機原理、網路概論、計算機原理、網路概論（5 筆，有重複）
-
 SELECT DISTINCT subject FROM exams;
--- 計算機原理、網路概論（2 筆）
 ```
+
+結果對照：
+
+| `SELECT subject`（5 筆） | `SELECT DISTINCT subject`（2 筆） |
+|---|---|
+| 計算機原理 | 計算機原理 |
+| 計算機原理 | 網路概論 |
+| 網路概論 | |
+| 計算機原理 | |
+| 網路概論 | |
+
+5 筆裡只有 2 種不同的值，`DISTINCT` 每種只留一筆。
 
 ### DISTINCT 作用在「整列」
 
@@ -18,9 +27,24 @@ SELECT DISTINCT year, subject FROM exams;
 這裡是把「年度＋科目」的**組合**當成一個整體去重複，不是只對 year 去重複。
 `DISTINCT` 只能寫在 `SELECT` 後面的第一個位置。
 
+實際跑一次，比較只選一欄和選兩欄：
+
+| `SELECT DISTINCT year`（4 筆） | `SELECT DISTINCT year, subject`（5 筆） |
+|---|---|
+| 110 | 110／計算機原理 |
+| 111 | 111／計算機原理 |
+| 112 | 112／網路概論 |
+| 113 | 113／計算機原理 |
+| | 113／網路概論 |
+
+- 只選 `year`：兩個 113 重複，剩一個，共 4 筆
+- 選 `year, subject`：113／計算機原理 和 113／網路概論 是**不同的組合**，兩筆都保留，共 5 筆，跟沒加 DISTINCT 一樣
+
 ### NULL 也算一個值
 
 `DISTINCT` 會把所有 NULL 視為相同，只保留一個。
+
+例如 `SELECT DISTINCT answer FROM questions;` 的結果是 B、C、A、D、NULL 共 **5** 筆：NULL（第 29 題）也算一種值，列在結果中。（沒有 ORDER BY，所以順序沒有保證。）
 
 ## 🎯 考試重點：SQL 與關聯代數的差異
 
@@ -40,12 +64,33 @@ SELECT year AS 年度, subject AS 科目
 FROM exams;
 ```
 
+結果：
+
+| 年度 | 科目 |
+|---|---|
+| 110 | 計算機原理 |
+| 111 | 計算機原理 |
+| 112 | 網路概論 |
+| 113 | 計算機原理 |
+| 113 | 網路概論 |
+
+資料和 `SELECT year, subject` 完全一樣，只有**欄位標題**換成了中文。
+
 - `AS` 可以省略：`SELECT year 年度 FROM exams;`（但建議寫出來，比較清楚）
 - 別名有空白或特殊字元時，用雙引號包起來：`AS "考試 年度"`（原因見下一節）
 - 計算出來的欄位特別需要別名，否則欄名會是一長串算式：
   ```sql
   SELECT question_id, score * 2 AS double_score FROM questions;
   ```
+  結果（前 3 列）：
+
+  | question_id | double_score |
+  |---|---|
+  | 1 | 3.0 |
+  | 2 | 3.0 |
+  | 3 | 3.0 |
+
+  1-1 課沒加別名時，第二欄的標題是 `score * 2`，現在變成 `double_score`
 
 ### 🎯 單引號 vs 雙引號
 
@@ -89,6 +134,14 @@ SELECT 'year' FROM exams;   -- year、year……：單引號是文字，每列�
 SELECT year 考試 年度 FROM exams;   -- ❌ 語法錯誤：有空白的別名沒加雙引號
 ```
 
+實際結果（前兩列）：
+
+| 寫法 | 欄位標題 | 第 1 列 | 第 2 列 |
+|---|---|---|---|
+| `SELECT "year"` | year | 110 | 111 |
+| `SELECT 'year'` | 'year' | year | year |
+| `SELECT year 考試 年度` | 錯誤訊息：`near "年度": syntax error` | | |
+
 ⚠️ **各家資料庫的例外**
 
 | 情況 | 說明 |
@@ -118,6 +171,34 @@ FROM questions AS q;
 
 原因跟 SQL 的**執行順序**有關：WHERE 比 SELECT 先執行，那時候別名還不存在。
 2-4 課會詳細說明。
+
+實際比較三種寫法（都在 SQLite 執行）：
+
+```sql
+-- ① ORDER BY 用別名：標準 SQL 允許
+SELECT question_id, score * 2 AS double_score FROM questions
+ORDER BY double_score DESC LIMIT 3;
+
+-- ② WHERE 用別名：SQLite 能跑，但不符合標準
+SELECT question_id, score * 2 AS double_score FROM questions
+WHERE double_score > 4;
+
+-- ③ WHERE 改寫原本的算式：標準寫法，各家都能跑
+SELECT question_id, score * 2 AS double_score FROM questions
+WHERE score * 2 > 4;
+```
+
+三句的結果都一樣：
+
+| question_id | double_score |
+|---|---|
+| 4 | 5.0 |
+| 5 | 5.0 |
+| 6 | 5.0 |
+
+- ①：配分最高的是第 4～6 題（2.5 分，乘 2 是 5.0）
+- ②：在 SQL Server、PostgreSQL、Oracle 執行會出錯（找不到 double_score 欄位）；SQLite 會幫你換回原本的算式，所以剛好能跑
+- ③：WHERE 寫原本的算式 `score * 2`，換到哪一家資料庫都能執行。**要篩選計算結果，用這種寫法**
 
 ## 💼 工作小技巧
 

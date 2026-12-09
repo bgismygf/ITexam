@@ -69,6 +69,47 @@ TRUNCATE 是整疊撕掉，不一行一行記，所以很快。
 | 修改欄位型態 | `ALTER TABLE t ALTER COLUMN 欄位 新型態;`（SQL Server）<br>`ALTER TABLE t MODIFY 欄位 新型態;`（MySQL、Oracle） | ❌ 不支援 |
 | 新增 / 刪除限制條件 | `ALTER TABLE t ADD CONSTRAINT ...;` | ❌ 不支援 |
 
+新增欄位後，**原本的資料**在新欄位填什麼？用 exams 的練習表 `my_ex`（exam_id、year、subject 三欄）實際試：
+
+```sql
+ALTER TABLE my_ex ADD COLUMN note TEXT;
+ALTER TABLE my_ex ADD COLUMN done INTEGER DEFAULT 0;
+SELECT * FROM my_ex;
+```
+
+| exam_id | year | subject | note | done |
+|---|---|---|---|---|
+| 1 | 110 | 計算機原理 | NULL | 0 |
+| 2 | 111 | 計算機原理 | NULL | 0 |
+| … | | | | |
+
+沒設 DEFAULT 的 `note`，舊資料一律是 NULL；有設 DEFAULT 的 `done`，舊資料自動填 0。
+
+接著把改名、刪欄位、表改名也各做一次（用一張新的 `my_ex`，只有 exam_id、year、subject 三欄）：
+
+```sql
+ALTER TABLE my_ex RENAME COLUMN subject TO subject_name;   -- ① 欄位改名
+ALTER TABLE my_ex DROP COLUMN year;                        -- ② 刪除欄位
+ALTER TABLE my_ex RENAME TO my_exam_list;                  -- ③ 表改名
+```
+
+| 步驟 | 之後查詢的結果 |
+|---|---|
+| ① 之後 `SELECT * FROM my_ex;` | 欄位變成 exam_id、year、**subject_name**，資料不變 |
+| ② 之後 `SELECT * FROM my_ex;` | 只剩 exam_id、subject_name 兩欄，**year 欄的資料一起消失** |
+| ③ 之後 `SELECT * FROM my_ex;` | ❌ `no such table: my_ex`：舊名稱已經不存在 |
+| ③ 之後 `SELECT * FROM my_exam_list;` | ✅ 查得到，內容如下 |
+
+| exam_id | subject_name |
+|---|---|
+| 1 | 計算機原理 |
+| 2 | 計算機原理 |
+| 3 | 網路概論 |
+| 4 | 計算機原理 |
+| 5 | 網路概論 |
+
+⚠️ 改名之後，用舊名稱的 SQL 都會失敗：例如 `SELECT subject FROM my_exam_list;` 會出現 `no such column: subject`。所以正式環境改名前，要先找出所有用到舊名稱的程式。
+
 > SQLite 的 ALTER 功能比較少。不支援的修改，要「建新表 → 複製資料 → 刪舊表 → 新表改名」。
 > DB Browser 的 **Modify Table** 功能會自動幫你做這些步驟。
 
@@ -94,7 +135,7 @@ TRUNCATE TABLE 資料表;
 刪除全部資料，但保留表結構。
 
 > ⚠️ SQLite **沒有 TRUNCATE**，用 `DELETE FROM 資料表;`（不加 WHERE）代替，
-> SQLite 會自動最佳化成快速清空。
+> SQLite 會自動最佳化成快速清空。在 SQLite 執行 `TRUNCATE TABLE ...` 會出現 `near "TRUNCATE": syntax error`。
 
 ## 🎯 DELETE vs TRUNCATE vs DROP（必考）
 
@@ -108,6 +149,25 @@ TRUNCATE TABLE 資料表;
 | 可以 ROLLBACK | ✅ | 依資料庫而定（Oracle、MySQL 不行） | 依資料庫而定 |
 | 觸發 DELETE Trigger | ✅ | ❌ | ❌ |
 | 自動編號 | 不重設 | **重設**回起始值 | （表都沒了） |
+
+### 實際操作一次
+
+用 `my_ex`（5 筆考試資料）依序執行，每一步之後查詢看看：
+
+| 步驟 | 執行 | 之後 `SELECT * FROM my_ex;` 的結果 |
+|---|---|---|
+| 1 | `DELETE FROM my_ex WHERE year = 113;` | 3 列（113 年的 2 筆被刪除，顯示「影響 2 列」） |
+| 2 | `DELETE FROM my_ex;`（等同 TRUNCATE 的效果） | **0 列**，但表還在，欄位標題照樣顯示 |
+| 3 | `DROP TABLE my_ex;` | **錯誤** `no such table: my_ex`：表本身不存在了 |
+
+注意第 2、3 步的差別：「查到 0 列」和「查詢出錯」不一樣。
+
+⚠️ **SQLite 的自動編號例外**：上表說 DELETE「不重設」自動編號，這是指一般資料庫，以及 SQLite 有加 `AUTOINCREMENT` 的欄位。SQLite 一般的 `INTEGER PRIMARY KEY` 是取「目前最大值＋1」，表清空後最大值不存在，就會從 1 重新開始。實際測試：
+
+| 主鍵寫法 | 新增 a、b、c（id 1～3）→ `DELETE FROM` 全部刪除 → 再新增 d |
+|---|---|
+| `id INTEGER PRIMARY KEY` | d 的 id 是 **1** |
+| `id INTEGER PRIMARY KEY AUTOINCREMENT` | d 的 id 是 **4** |
 
 💡 **記法**：
 - DELETE：用橡皮擦一筆一筆擦（可以只擦幾筆，擦錯可以復原）

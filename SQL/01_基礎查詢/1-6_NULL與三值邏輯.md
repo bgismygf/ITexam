@@ -86,6 +86,14 @@ SELECT NULL * 0;      -- NULL
 SELECT 'A' || NULL;   -- NULL（文字串接也一樣）
 ```
 
+在 SQLite 一次執行 `SELECT NULL + 1, NULL * 0, 'A' || NULL;` 的結果：
+
+| NULL + 1 | NULL * 0 | 'A' \|\| NULL |
+|---|---|---|
+| NULL | NULL | NULL |
+
+連 `NULL * 0` 都是 NULL，不是 0：「不知道的數字」乘 0 雖然一定是 0，但 SQL 的規則是只要有 NULL 參與，結果就是 NULL。
+
 （例外：Oracle 的 `||` 會把 NULL 當成空字串，結果是 `'A'`，見 1-1 課。）
 
 想像成：「一個不知道的數字加 1」，結果還是「不知道」。
@@ -106,6 +114,14 @@ NULL = NULL    -- UNKNOWN（兩個未知不一定相等！）
 NULL <> 1      -- UNKNOWN
 ```
 
+在 SQLite 執行 `SELECT NULL = 1, NULL = NULL, NULL <> 1;` 的結果：
+
+| NULL = 1 | NULL = NULL | NULL <> 1 |
+|---|---|---|
+| NULL | NULL | NULL |
+
+SQLite 沒有獨立的 UNKNOWN 值，**用 NULL 顯示 UNKNOWN**（TRUE 顯示成 1、FALSE 顯示成 0）。看到比較結果是 NULL，就代表 UNKNOWN。
+
 ### ⭐ WHERE 只保留 TRUE 的列
 
 **FALSE 和 UNKNOWN 的列都會被排除。** 這就是為什麼：
@@ -115,6 +131,15 @@ WHERE answer = NULL      -- 永遠是 UNKNOWN，查不到資料
 WHERE answer IS NULL     -- ✅ 正確
 WHERE answer <> 'A'      -- 第 29 題不會出現（NULL <> 'A' 是 UNKNOWN）
 ```
+
+用題庫算算看（30 題：A 有 8 題、NULL 有 1 題，其他 21 題是 B、C、D）：
+
+| 寫法 | 查出幾題 | 說明 |
+|---|---|---|
+| `WHERE answer = NULL` | 0 | 每一列的結果都是 UNKNOWN |
+| `WHERE answer IS NULL` | 1 | 第 29 題 |
+| `WHERE answer <> 'A'` | **21** | 不是 30 − 8 = 22。第 29 題的 `NULL <> 'A'` 是 UNKNOWN，被排除 |
+| `WHERE answer <> 'A' OR answer IS NULL` | 22 | 想把 NULL 也算進來，要另外寫 `IS NULL` |
 
 ## 🎯 三值邏輯真值表（必考）
 
@@ -156,6 +181,17 @@ SELECT COALESCE(answer, '未輸入') FROM questions;
 -- answer 有值就顯示原值，NULL 就顯示「未輸入」
 ```
 
+結果（加上 question_id、answer 方便對照，只列第 27～30 題）：
+
+| question_id | answer | COALESCE(answer, '未輸入') |
+|---|---|---|
+| 27 | B | B |
+| 28 | A | A |
+| 29 | NULL | 未輸入 |
+| 30 | A | A |
+
+只有第 29 題被換掉，資料表裡的 answer 仍然是 NULL。
+
 `COALESCE(a, b, c, ...)` 會回傳**第一個不是 NULL** 的值。這是標準 SQL，各家資料庫都支援。
 
 💼 各家也有自己的函數：SQLite / MySQL 的 `IFNULL()`、SQL Server 的 `ISNULL()`、Oracle 的 `NVL()`，
@@ -167,6 +203,17 @@ SELECT COALESCE(answer, '未輸入') FROM questions;
 SELECT NULLIF(a, b);   -- a = b 時回傳 NULL，否則回傳 a
 ```
 常用來避免除以 0：`total / NULLIF(count, 0)`
+
+在 SQLite 執行 `SELECT NULLIF(5, 5), NULLIF(5, 3), 10 / NULLIF(0, 0);` 的結果：
+
+| NULLIF(5, 5) | NULLIF(5, 3) | 10 / NULLIF(0, 0) |
+|---|---|---|
+| NULL | 5 | NULL |
+
+- `NULLIF(5, 5)`：兩值相等，回傳 NULL
+- `NULLIF(5, 3)`：不相等，回傳第一個值 5
+- `10 / NULLIF(0, 0)`：分母變成 NULL，結果是 NULL，不會變成「除以 0」
+- 💼 SQLite 的 `10 / 0` 本身也會回傳 NULL，但 SQL Server、PostgreSQL 等會直接報錯，所以寫 `NULLIF` 的習慣在其他資料庫才真正派上用場
 
 ## 預告：NULL 在其他地方的行為
 

@@ -18,6 +18,18 @@ SELECT * FROM exams ORDER BY year;        -- 年度由舊到新
 SELECT * FROM exams ORDER BY year DESC;   -- 年度由新到舊
 ```
 
+結果對照（每格是一列資料：exam_id／year／subject）：
+
+| 第幾列 | `ORDER BY year` | `ORDER BY year DESC` |
+|---|---|---|
+| 1 | 1／110／計算機原理 | 4／113／計算機原理 |
+| 2 | 2／111／計算機原理 | 5／113／網路概論 |
+| 3 | 3／112／網路概論 | 3／112／網路概論 |
+| 4 | 4／113／計算機原理 | 2／111／計算機原理 |
+| 5 | 5／113／網路概論 | 1／110／計算機原理 |
+
+⚠️ 兩筆 113 年的年度相同，誰排前面**沒有保證**（這次剛好是 4 在 5 前面），要固定順序就要再加第二個排序欄位，見下一節。
+
 ### 多欄位排序
 
 先依第一個欄位排，相同時再依第二個欄位排：
@@ -71,6 +83,18 @@ ORDER BY year, subject DESC
 ```
 
 這句的意思是「年度由**小**到大；同一年，科目由大到小」，**不是**「兩個都由大到小」。
+
+實際結果：
+
+| exam_id | year | subject |
+|---|---|---|
+| 1 | 110 | 計算機原理 |
+| 2 | 111 | 計算機原理 |
+| 3 | 112 | 網路概論 |
+| 4 | 113 | 計算機原理 |
+| 5 | 113 | 網路概論 |
+
+年度是由小到大（110 → 113），證明 `year` 沒有受到 `DESC` 影響。113 年的兩筆，科目由大到小，「計」比「網」大，所以計算機原理在前。
 想讓兩個欄位都由大到小，每個欄位後面都要寫：`ORDER BY year DESC, subject DESC`。
 
 💡 **生活例子**：成績排名「總分高的在前，總分一樣的依座號」＝ `ORDER BY 總分 DESC, 座號 ASC`。
@@ -80,6 +104,31 @@ ORDER BY year, subject DESC
 - 數字：依大小
 - 文字：依字元編碼。英文依字母順序；中文的順序不一定是筆畫或注音，要看資料庫的設定（collation）
 - NULL：SQLite 和 MySQL 把 NULL 當成**最小**；PostgreSQL 和 Oracle 當成**最大**
+
+用第 27～30 題的答案實際排序（第 29 題的答案是 NULL）：
+
+```sql
+SELECT question_id, answer FROM questions WHERE question_id >= 27 ORDER BY answer;
+SELECT question_id, answer FROM questions WHERE question_id >= 27 ORDER BY answer DESC;
+```
+
+| 第幾列 | `ORDER BY answer` | `ORDER BY answer DESC` |
+|---|---|---|
+| 1 | **29：NULL** | 27：B |
+| 2 | 28：A | 28：A |
+| 3 | 30：A | 30：A |
+| 4 | 27：B | **29：NULL** |
+
+- SQLite 把 NULL 當成最小，所以由小到大排時 NULL 在**最前面**，DESC 時跑到**最後面**
+- 同樣的 SQL 在 PostgreSQL、Oracle 執行，NULL 的位置剛好相反
+- 第 28、30 題的答案都是 A，兩題誰先誰後沒有保證
+
+想自己決定 NULL 放哪裡：
+
+| 寫法 | 結果順序 | 說明 |
+|---|---|---|
+| `ORDER BY answer NULLS LAST` | 28：A、30：A、27：B、29：NULL | 標準寫法，SQLite 3.30+、PostgreSQL、Oracle 支援；**MySQL、SQL Server 不支援** |
+| `ORDER BY answer IS NULL, answer` | 同上 | 各家通用：`answer IS NULL` 不是 NULL 的列是 0、NULL 的列是 1，0 排前面，NULL 就排到最後 |
 
 ### 🎯 重點：沒有 ORDER BY，順序就沒有保證
 
@@ -94,10 +143,40 @@ ORDER BY score DESC
 LIMIT 5;          -- 只取前 5 筆
 ```
 
+輸入資料：`questions` 表 30 題的配分分布
+
+| score | 題數 | 是哪幾題 |
+|---|---|---|
+| 2.5 | 3 | 第 4、5、6 題 |
+| 2.0 | 24 | 第 7～30 題 |
+| 1.5 | 3 | 第 1、2、3 題 |
+
+結果（只列 question_id、score）：
+
+| question_id | score |
+|---|---|
+| 4 | 2.5 |
+| 5 | 2.5 |
+| 6 | 2.5 |
+| 7 | 2.0 |
+| 8 | 2.0 |
+
+2.5 分的只有 3 題，第 4、5 名要從 **24 題 2.0 分**裡挑。這次剛好挑到第 7、8 題，但 SQL **沒有保證**一定挑這兩題。工作上要寫成 `ORDER BY score DESC, question_id`，結果才會固定。
+
 搭配 `OFFSET` 可以跳過前幾筆，常用來做**分頁**：
 ```sql
 LIMIT 10 OFFSET 20   -- 跳過前 20 筆，取 10 筆（第 3 頁，每頁 10 筆）
 ```
+
+例如 `SELECT question_id FROM questions ORDER BY question_id LIMIT 10 OFFSET 20;`：
+
+| 頁 | 寫法 | 結果 |
+|---|---|---|
+| 第 1 頁 | `LIMIT 10 OFFSET 0` | 第 1～10 題 |
+| 第 2 頁 | `LIMIT 10 OFFSET 10` | 第 11～20 題 |
+| 第 3 頁 | `LIMIT 10 OFFSET 20` | **第 21～30 題** |
+
+公式：第 n 頁的 OFFSET ＝（n − 1）× 每頁筆數。
 
 ### 💼 不同資料庫的寫法
 
