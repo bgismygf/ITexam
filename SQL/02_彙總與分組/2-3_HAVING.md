@@ -242,8 +242,8 @@ HAVING COUNT(*) > 1;
    (D) HAVING 用來篩選分組後的結果
 
 2. 要查詢「員工人數超過 10 人的部門」，條件應放在？
-   (A) WHERE COUNT(*) > 10 (B) HAVING COUNT(*) > 10
-   (C) ORDER BY COUNT(*) > 10 (D) GROUP BY COUNT(*) > 10
+   (A) WHERE COUNT(\*) > 10 (B) HAVING COUNT(\*) > 10
+   (C) ORDER BY COUNT(\*) > 10 (D) GROUP BY COUNT(\*) > 10
 
 <details>
 <summary>看答案</summary>

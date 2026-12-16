@@ -1,0 +1,6 @@
+# 建置網站需要的套件（本機和 GitHub Actions 都用這份，版本固定，避免更新後排版改變）
+mkdocs==1.6.1
+mkdocs-material==9.8.2
+jieba==0.42.1
+mdx-truly-sane-lists==1.3
+mdx-breakless-lists==1.0.1

@@ -1,0 +1,4 @@
+# 網站建置的暫存檔（由 tools/site/prepare.py 和 mkdocs 產生）
+_site/
+_site_src/
+mkdocs.gen.yml

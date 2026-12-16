@@ -13,6 +13,25 @@
 | `考古題_PDF/` | 考古題原始 PDF，依「年度／考試類科」存放 |
 | `國營考試_讀書規劃.md` | 考試科目、配分、讀書時間規劃 |
 | `考古題出題方式整理.md` | 資料庫考法整理 |
+| `README.md` | repo 首頁，也是網站首頁 |
+| `mkdocs.yml`、`tools/site/`、`.github/workflows/pages.yml` | 網站（GitHub Pages，MkDocs Material）的設定、準備腳本、自動發布流程 |
+
+## 網站（GitHub Pages）
+
+網址：<https://bgismygf.github.io/ITexam/>。push 到 main 後，GitHub Actions 會自動建置並發布，教材只要維護 `.md`，不要另外寫 HTML。
+
+- **建置流程**：`tools/site/prepare.py` 把教材複製到 `_site_src/`、替沒有 README 的資料夾產生檔案清單頁、把「連到資料夾」和「連到網站外檔案」的連結改寫、產生左側目錄（`mkdocs.gen.yml`），再用 MkDocs 建置到 `_site/`。這三個都是暫存檔，已加入 `.gitignore`
+- **本機預覽**（Python 裝在 `%LOCALAPPDATA%\Programs\Python\Python312\`，套件版本在 `tools/site/requirements.txt`）：
+  ```
+  python tools/site/prepare.py
+  python -m mkdocs serve -f mkdocs.gen.yml      # 開 http://127.0.0.1:8000/ITexam/
+  ```
+- **新增科目或頂層檔案**：要加進 `tools/site/prepare.py` 的 `TOP_LEVEL`，才會出現在網站上
+- **Markdown 要在 GitHub 和網站都能正確顯示**（網站用的 Python-Markdown 比 GitHub 嚴格）：
+  - 表格、清單前面要空一行（引言 `>` 裡的清單也是，用一行只有 `>` 的空行隔開）
+  - 不是粗體或斜體用途的單獨 `*`（例如 `2*2`、`COUNT(*)` 沒放在反引號裡），要寫成 `\*`
+  - 文字裡的 `[ ](…)` 會被當成連結，要寫成 `\[ ](…)`
+- 修改講義後，commit 前要在本機跑一次 prepare 和 build，確認沒有 WARNING
 
 ## 教材規則（必須遵守）
 

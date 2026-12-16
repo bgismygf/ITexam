@@ -1,0 +1,75 @@
+# 網站設定（MkDocs Material）
+# 不要直接用這個檔案建置：先執行 `python tools/site/prepare.py`，
+# 它會把教材複製到 _site_src/、產生目錄，並寫出 mkdocs.gen.yml（繼承這個檔案）。
+# 建置：mkdocs build -f mkdocs.gen.yml；本機預覽：mkdocs serve -f mkdocs.gen.yml
+site_name: ITexam 資訊類國家考試教材
+site_description: 國營聯招資訊類（也參考高普考、地方特考）的 SQL、資訊管理、網路概論教材與考古題
+site_url: https://bgismygf.github.io/ITexam/
+repo_url: https://github.com/bgismygf/ITexam
+repo_name: bgismygf/ITexam
+edit_uri: ""
+
+docs_dir: _site_src
+site_dir: _site
+use_directory_urls: false
+
+theme:
+  name: material
+  language: zh-TW
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - navigation.path
+    - search.highlight
+    - search.suggest
+    - toc.follow
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle:
+        icon: material/brightness-7
+        name: 切換到深色模式
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/brightness-4
+        name: 切換到淺色模式
+
+plugins:
+  - search:
+      lang:
+        - zh
+        - en
+
+markdown_extensions:
+  - tables
+  - attr_list
+  - md_in_html
+  - admonition
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tilde
+  - pymdownx.tasklist
+  - pymdownx.magiclink
+  # 讓 GitHub 能正常顯示、但 Python-Markdown 預設不認的清單寫法也能顯示：
+  # 清單前面沒有空行、巢狀清單只縮排 2 格
+  - mdx_breakless_lists
+  - mdx_truly_sane_lists:
+      nested_indent: 2
+
+# 考古題的個別檔案和 PDF 資料夾清單不放進左側目錄（見 tools/site/prepare.py），
+# 但仍然會產生網頁；這裡讓 MkDocs 不要為此逐一提示
+not_in_nav: |
+  /考古題/*/*.md
+  /考古題_PDF/**/*.md
+  /SQL/data/*.md
