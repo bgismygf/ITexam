@@ -79,7 +79,44 @@ WHERE NOT EXISTS (SELECT 1 FROM my_students s WHERE s.club_id = c.club_id);
 |---|
 | 熱舞社 |
 
-NOT EXISTS 的意思是「**找不到**任何一個學生的 club_id 等於這個社團」。它逐一檢查每個社團：
+### NOT EXISTS 怎麼運作：一步一步看
+
+先不管語法，想成你手上有社團和學生兩張名單，要用手工找出「沒有人參加的社團」。你會這樣做：拿起一個社團，翻一遍學生名單，問自己「**有沒有**學生是這個社的？」
+
+- 程式社（1）：翻名單，有，小明是 → **有人**，不是答案
+- 攝影社（2）：翻名單，有，小美是 → **有人**，不是答案
+- 熱舞社（3）：從頭翻到尾，一個都沒有 → **沒有人**，是答案 ✅
+
+`NOT EXISTS` 做的就是這件事。對照到 SQL：
+
+```sql
+SELECT club_name FROM my_clubs c          -- 一個一個拿起社團（c 是 my_clubs 的別名）
+WHERE NOT EXISTS (                        -- 問：是不是「沒有」……
+    SELECT 1 FROM my_students s           --   翻學生名單（s 是 my_students 的別名）
+    WHERE s.club_id = c.club_id           --   找這個社團的學生
+);
+```
+
+**1. 外層的每個社團都會跑一次子查詢**
+
+子查詢裡用到外層的 `c.club_id`，這種寫法叫**相關子查詢**（4-3 課）。每處理一個社團，就把它的編號代進子查詢跑一次：
+
+```
+輪到程式社 → SELECT 1 FROM my_students s WHERE s.club_id = 1   → 找到 2 列
+輪到攝影社 → SELECT 1 FROM my_students s WHERE s.club_id = 2   → 找到 1 列
+輪到熱舞社 → SELECT 1 FROM my_students s WHERE s.club_id = 3   → 找到 0 列
+```
+
+**2. EXISTS 只看「有沒有找到」**
+
+括號裡是「去找這個社團的學生」，前面的 `EXISTS`／`NOT EXISTS` 只看找到幾列，不看內容：
+
+| 括號裡找到的學生 | `EXISTS`（有嗎？） | `NOT EXISTS`（沒有嗎？） |
+|---|---|---|
+| 1 列以上 | TRUE | FALSE |
+| 0 列 | FALSE | **TRUE** |
+
+`WHERE` 只留下 TRUE 的社團。套到三個社團：
 
 | 社團 | 子查詢：找 club_id 相同的學生 | 找到幾人 | `NOT EXISTS` |
 |---|---|---|---|
@@ -87,7 +124,38 @@ NOT EXISTS 的意思是「**找不到**任何一個學生的 club_id 等於這�
 | 攝影社（2） | 小美 | 1 | FALSE，排除 |
 | 熱舞社（3） | 沒有 | 0 | **TRUE，留下** |
 
-阿強的 NULL 不等於任何社團編號，只是「找不到」，不會讓整個條件變成 UNKNOWN，所以 NOT EXISTS 不受影響。
+所以整句的白話是：列出社團名稱，條件是**找不到任何一個學生**的 club_id 等於這個社團的 club_id，也就是「沒有人參加的社團」。
+
+**3. `SELECT 1` 是什麼？**
+
+`SELECT 1` 的意思是「每找到一列，就輸出一個常數 1」，不取任何欄位。例如輪到程式社時，子查詢找到小明、小華兩列，結果就是兩列的 1。
+
+因為 `EXISTS` 只在乎找到幾列，完全不看選了什麼欄位，所以下面三種寫法結果都一樣：
+
+```sql
+WHERE NOT EXISTS (SELECT 1      FROM my_students s WHERE s.club_id = c.club_id)
+WHERE NOT EXISTS (SELECT *      FROM my_students s WHERE s.club_id = c.club_id)
+WHERE NOT EXISTS (SELECT s.name FROM my_students s WHERE s.club_id = c.club_id)
+```
+
+💼 寫 `SELECT 1` 是業界習慣，等於告訴讀程式的人「我只是確認資料存不存在，欄位不重要」。資料庫遇到 `EXISTS` 也不會真的去讀欄位，三種寫法的效能基本上一樣。
+
+**4. 看得懂程式的話，它相當於兩層迴圈**
+
+```
+for 每個社團 c in 社團名單:
+    找到 = false
+    for 每個學生 s in 學生名單:
+        if s.club_id == c.club_id:
+            找到 = true
+            break                 ← 找到第一個就停，不用翻完
+    if not 找到:                  ← 這就是 NOT EXISTS
+        印出 c.club_name
+```
+
+**5. 為什麼 NOT EXISTS 不怕 NULL**
+
+阿強的 NULL 在比對 `s.club_id = c.club_id` 時結果是 UNKNOWN，那一列不算「找到」而已，不會讓整個條件變成 UNKNOWN。`EXISTS` 只會回傳 TRUE 或 FALSE，所以 NOT EXISTS 不受影響。
 
 ### EXISTS：有人參加的社團
 
